@@ -194,22 +194,22 @@ function BarraVital({
 }) {
   const fracao = Math.max(0, Math.min(1, valor / 100));
   return (
-    <div title={titulo} className="min-w-0 space-y-1">
+    <div title={titulo} className="min-w-0 space-y-1.5">
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="flex min-w-0 items-center gap-1.5 font-medium text-slate-200">
+        <span className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-100">
           {icone}
           <span className="truncate">{rotulo}</span>
           {detalhe && (
-            <span className="hidden truncate text-[10px] font-normal text-rose-200/80 xl:inline">
+            <span className="hidden truncate text-[10.5px] font-normal text-rose-200/85 xl:inline">
               · {detalhe}
             </span>
           )}
         </span>
-        <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-100">
+        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-white">
           {formatarNumeroCompacto(valor)}/100
         </span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-xs bg-[#1c2a38]">
+      <div className="h-2.5 w-full overflow-hidden rounded-sm border border-slate-200/10 bg-[#172330]">
         <div
           className="h-full w-full origin-left transition-transform duration-150 ease-out"
           style={{ transform: `scaleX(${fracao})`, backgroundColor: cor }}
@@ -387,10 +387,10 @@ export function HudSobrevivencia({
     <>
       {/* Moldura superior e laterais superiores: barra horizontal full-width + painéis abaixo sem sobreposição */}
       <div className="pointer-events-none fixed inset-0 z-20 flex flex-col gap-2.5 p-3 sm:p-4">
-        {/* Barra horizontal superior de estado (largura total da tela) */}
+        {/* Barra horizontal superior de estado (barras vitais à esquerda ocupando todo o espaço livre; dia e hora à direita) */}
         <section
           aria-label="Estado do sobrevivente"
-          className={`pointer-events-auto flex w-full shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border bg-[#0e161e]/96 px-3.5 py-2 text-slate-100 shadow-xl ${
+          className={`pointer-events-auto flex w-full shrink-0 flex-col gap-x-5 gap-y-2.5 rounded-lg border bg-[#0e161e]/96 px-4 py-2.5 text-slate-100 shadow-xl lg:flex-row lg:items-center lg:justify-between ${
             alertaFome && (alertaFome.nivel === 'mortal' || alertaFome.nivel === 'zero')
               ? 'border-red-400/50'
               : alertaFome?.nivel === 'critica'
@@ -398,22 +398,62 @@ export function HudSobrevivencia({
                 : 'border-slate-200/14'
           }`}
         >
-          {/* Bloco esquerdo: dia, relógio, gasto de fome/h, pontos e clima */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <div
-              className="flex items-center gap-1.5 text-sm font-semibold text-white"
-              title="O tempo avança 6 min por passo e até 1 hora nas ações."
-            >
-              <Clock className="h-3.5 w-3.5 shrink-0 text-[#e7b963]" />
-              <span className="font-mono tabular-nums whitespace-nowrap">
-                Dia {estado.dia} · {formatarRelogio(estado.horaDia)}
-              </span>
-              <span className="font-mono text-[10px] font-normal tabular-nums text-slate-400">
-                (+6m/+1h)
-              </span>
-            </div>
+          {/* Bloco esquerdo em destaque: barras vitais se estendendo por todo o espaço disponível */}
+          <div className="grid w-full min-w-0 flex-1 grid-cols-3 gap-3 sm:gap-5">
+            <BarraVital
+              icone={<Bandage className="h-4 w-4 shrink-0 text-rose-300" />}
+              rotulo="Ferimento"
+              valor={estado.ferimento}
+              cor={stFer.cor}
+              detalhe={resumoRegioesFeridas}
+              titulo={`Ferimento (${stFer.texto})${resumoRegioesFeridas ? ` · ${resumoRegioesFeridas}` : ''} · descansar ou usar ervas reduz os ferimentos; fatal em 100.`}
+            />
+            <BarraVital
+              icone={<Drumstick className="h-4 w-4 shrink-0 text-[#e7b963]" />}
+              rotulo="Fome"
+              valor={estado.fome}
+              cor={stFom.cor}
+              titulo={`Fome (${stFom.texto}) · desconta ${gastoHora}/h conforme a energia atual.`}
+            />
+            <BarraVital
+              icone={<Zap className="h-4 w-4 shrink-0 text-emerald-300" />}
+              rotulo="Energia"
+              valor={estado.energia}
+              cor={stEne.cor}
+              titulo={`Energia (${stEne.texto}) · branco: normal (1), amarelo: terreno pesado (2–4), laranja: subida (5; 1 c/ escada), vermelho (!): risco de ferimento; descansar recupera.`}
+            />
+          </div>
 
-            <span aria-hidden="true" className="hidden h-4 w-px bg-slate-200/14 sm:block" />
+          <span aria-hidden="true" className="hidden h-7 w-px shrink-0 bg-slate-200/14 lg:block" />
+
+          {/* Bloco direito: alertas/clima compactos, gasto/pts e dia e hora no canto superior direito */}
+          <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:w-auto lg:justify-end">
+            {alertaFome && (
+              <div
+                className={`flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${
+                  alertaFome.nivel === 'mortal' || alertaFome.nivel === 'zero'
+                    ? 'border-red-400/45 bg-[#2a1115] text-red-100'
+                    : alertaFome.nivel === 'critica'
+                      ? 'border-orange-400/40 bg-[#27180f] text-orange-100'
+                      : 'border-[#e7b963]/35 bg-[#201a0e] text-[#f6deb0]'
+                }`}
+              >
+                <AlertTriangle className="h-3 w-3 shrink-0" />
+                <span className="whitespace-nowrap">{alertaFome.curto}</span>
+              </div>
+            )}
+
+            {zonaChuvaAtual && (
+              <div
+                className="flex items-center gap-1.5 rounded border border-sky-400/35 bg-[#102030] px-2 py-0.5 text-[11px] font-medium text-sky-100"
+                title="Área sob chuva ativa no período de 12 horas. Abrigue-se perto de uma barraca ou fogueira."
+              >
+                <CloudRain className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                <span className="whitespace-nowrap tabular-nums">
+                  Chuva na área · {Math.max(1, Math.ceil(horasChuvaRestantes))}h rest.
+                </span>
+              </div>
+            )}
 
             <p
               className="flex items-center gap-1.5 text-[11px] text-slate-300 tabular-nums"
@@ -429,58 +469,20 @@ export function HudSobrevivencia({
               </span>
             </p>
 
-            {zonaChuvaAtual && (
-              <div
-                className="flex items-center gap-1.5 rounded border border-sky-400/35 bg-[#102030] px-2 py-0.5 text-[11px] font-medium text-sky-100"
-                title="Área sob chuva ativa no período de 12 horas. Abrigue-se perto de uma barraca ou fogueira."
-              >
-                <CloudRain className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-                <span className="whitespace-nowrap tabular-nums">
-                  Chuva na área · {Math.max(1, Math.ceil(horasChuvaRestantes))}h rest.
-                </span>
-              </div>
-            )}
+            <span aria-hidden="true" className="hidden h-4 w-px bg-slate-200/14 sm:block" />
 
-            {alertaFome && (
-              <div
-                className={`flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${
-                  alertaFome.nivel === 'mortal' || alertaFome.nivel === 'zero'
-                    ? 'border-red-400/45 bg-[#2a1115] text-red-100'
-                    : alertaFome.nivel === 'critica'
-                      ? 'border-orange-400/40 bg-[#27180f] text-orange-100'
-                      : 'border-[#e7b963]/35 bg-[#201a0e] text-[#f6deb0]'
-                }`}
-              >
-                <AlertTriangle className="h-3 w-3 shrink-0" />
-                <span className="whitespace-nowrap">{alertaFome.curto}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Bloco direito: barras vitais horizontais lado a lado */}
-          <div className="grid w-full grid-cols-3 gap-3 sm:gap-4 lg:w-auto lg:min-w-[460px] xl:min-w-[540px]">
-            <BarraVital
-              icone={<Bandage className="h-3.5 w-3.5 shrink-0 text-rose-300/90" />}
-              rotulo="Ferimento"
-              valor={estado.ferimento}
-              cor={stFer.cor}
-              detalhe={resumoRegioesFeridas}
-              titulo={`Ferimento (${stFer.texto})${resumoRegioesFeridas ? ` · ${resumoRegioesFeridas}` : ''} · descansar ou usar ervas reduz os ferimentos; fatal em 100.`}
-            />
-            <BarraVital
-              icone={<Drumstick className="h-3.5 w-3.5 shrink-0 text-[#e7b963]" />}
-              rotulo="Fome"
-              valor={estado.fome}
-              cor={stFom.cor}
-              titulo={`Fome (${stFom.texto}) · desconta ${gastoHora}/h conforme a energia atual.`}
-            />
-            <BarraVital
-              icone={<Zap className="h-3.5 w-3.5 shrink-0 text-emerald-300" />}
-              rotulo="Energia"
-              valor={estado.energia}
-              cor={stEne.cor}
-              titulo={`Energia (${stEne.texto}) · branco: normal (1), amarelo: terreno pesado (2–4), laranja: subida (5; 1 c/ escada), vermelho (!): risco de ferimento; descansar recupera.`}
-            />
+            <div
+              className="flex items-center gap-1.5 text-sm font-semibold text-white"
+              title="O tempo avança 6 min por passo e até 1 hora nas ações."
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[#e7b963]" />
+              <span className="font-mono tabular-nums whitespace-nowrap">
+                Dia {estado.dia} · {formatarRelogio(estado.horaDia)}
+              </span>
+              <span className="font-mono text-[10px] font-normal tabular-nums text-slate-400">
+                (+6m/+1h)
+              </span>
+            </div>
           </div>
         </section>
 

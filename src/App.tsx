@@ -392,6 +392,7 @@ export default function App() {
           prox.missao,
         );
         engine.sincronizarFauna(prox.fauna, prox.esgotados, prox.horaTotal);
+        engine.sincronizarPropsEsgotados(prox.esgotados);
         engine.sincronizarTribos(prox.tribos ?? [], prox.canibais ?? []);
         if (mapaRef.current) {
           engine.definirZonasChuva(calcularZonasChuva(mapaRef.current, prox.horaTotal));
@@ -472,6 +473,7 @@ export default function App() {
           estado.missao,
         );
         engine.sincronizarFauna(estado.fauna, estado.esgotados, estado.horaTotal);
+        engine.sincronizarPropsEsgotados(estado.esgotados);
         engine.sincronizarTribos(estado.tribos ?? [], estado.canibais ?? []);
         if (mapaRef.current) {
           engine.definirZonasChuva(calcularZonasChuva(mapaRef.current, estado.horaTotal));
@@ -609,6 +611,7 @@ export default function App() {
           { torre: mundo.torre, aviao: mundo.aviao, rotacaoAviao: mundo.rotacaoAviao },
         );
         engine.sincronizarFauna(mundo.fauna, {}, 0);
+        engine.sincronizarPropsEsgotados({});
         engine.sincronizarTribos(mundo.tribos, mundo.canibais);
         engine.definirZonasChuva(calcularZonasChuva(res, 0));
       }
@@ -672,6 +675,8 @@ export default function App() {
       { x: info.x, y: info.y },
       estado.estruturas,
       estado.ferramentas,
+      96,
+      estado.esgotados,
     );
     const caminho = aplicarReservaAcessoNoTrajeto(caminhoBruto, mapa, estado);
     engine.definirPreviewCaminho(caminho);
@@ -833,6 +838,8 @@ export default function App() {
       { x: info.x, y: info.y },
       estado.estruturas,
       estado.ferramentas,
+      96,
+      estado.esgotados,
     );
     const caminho = aplicarReservaAcessoNoTrajeto(caminhoBruto, mapa, estado);
     if (caminho.length === 0) {
@@ -893,6 +900,8 @@ export default function App() {
         destino,
         estadoComAcesso.estruturas,
         estadoComAcesso.ferramentas,
+        false,
+        estadoComAcesso.esgotados,
       );
       if (estado.energia + 1e-6 < passo.custo) {
         caminhoFilaRef.current = [];
@@ -1728,6 +1737,7 @@ export default function App() {
           { torre: mundo.torre, aviao: mundo.aviao, rotacaoAviao: mundo.rotacaoAviao },
         );
         engine.sincronizarFauna(mundo.fauna, {}, 0);
+        engine.sincronizarPropsEsgotados({});
         engine.sincronizarTribos(mundo.tribos, mundo.canibais);
         if (mapaRef.current) {
           engine.definirZonasChuva(calcularZonasChuva(mapaRef.current, 0));

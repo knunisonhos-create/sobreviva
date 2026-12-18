@@ -103,7 +103,11 @@ export type TipoProp =
   | 'junco'
   | 'tronco'
   | 'ruina'
-  | 'vitoria_regia';
+  | 'vitoria_regia'
+  | 'conchas'
+  | 'banco_argila'
+  | 'erva_medicinal'
+  | 'veio_minerio';
 
 export type CamadaAgua =
   | 'mar_profundo'

@@ -9,7 +9,11 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { LotePropInstancias, TipoProp } from '../tipos';
+import { LISTA_TILES } from '../dados/tiles';
+import { hashSeed } from '../gen/ruido';
+import { avaliarPropERecursosTile } from '../jogo/logicaJogo';
+import type { RegistroEsgotamento } from '../jogo/tiposJogo';
+import type { LotePropInstancias, ResultadoGeracaoWorker, TipoProp } from '../tipos';
 
 interface ModeloProp {
   /** Geometria rígida (tronco, pedra, ruína, haste) com cor fixa em vertex colors. */
@@ -430,6 +434,62 @@ function criarBibliotecaModelos(): Record<TipoProp, ModeloProp> {
         prepararPeca(cyl8Flat, '#e4ede0', [-0.16, 0.02, 0.20], [0, 2.3, 0], [0.13, 0.03, 0.13], 0.9),
       ]),
     },
+
+    conchas: {
+      ehPequeno: true,
+      tingirRigido: true,
+      rigido: unir([
+        prepararPeca(cyl8Flat, '#fff7ed', [-0.12, 0.025, -0.06], [0.16, 0.4, 0.12], [0.13, 0.045, 0.11], 0.85),
+        prepararPeca(cone6, '#f6e2d0', [0.14, 0.035, 0.08], [0.92, 0.9, 0.3], [0.055, 0.14, 0.055], 0.82),
+        prepararPeca(cyl8Flat, '#fde8d7', [0.02, 0.022, 0.16], [-0.18, 1.7, 0.1], [0.10, 0.038, 0.09], 0.85),
+        prepararPeca(cone6, '#edd5be', [-0.16, 0.03, 0.12], [0.85, -0.6, -0.25], [0.046, 0.11, 0.046], 0.82),
+        prepararPeca(ico0, '#fff3e6', [0.12, 0.032, -0.14], [0.2, 1.1, 0], [0.075, 0.055, 0.065], 0.88),
+      ]),
+    },
+
+    banco_argila: {
+      ehPequeno: true,
+      tingirRigido: true,
+      rigido: unir([
+        prepararPeca(cyl8Flat, '#ffffff', [0, 0.05, 0], [0, 0.3, 0], [0.34, 0.10, 0.30], 0.72),
+        prepararPeca(cyl8Flat, '#f2e8df', [0.04, 0.11, -0.03], [0.04, 1.1, -0.04], [0.24, 0.08, 0.21], 0.78),
+        prepararPeca(dode, '#e8dcd2', [-0.16, 0.06, 0.12], [0.2, 0.8, 0.1], [0.13, 0.08, 0.12], 0.72),
+        prepararPeca(dode, '#f7efe7', [0.16, 0.05, 0.14], [0.1, 2.0, -0.2], [0.11, 0.07, 0.10], 0.76),
+      ]),
+    },
+
+    erva_medicinal: {
+      ehPequeno: true,
+      rigido: unir([
+        prepararPeca(cyl5, '#4c8c58', [0.0, 0.15, 0.0], [0.06, 0, 0.04], [0.022, 0.30, 0.022], 0.72),
+        prepararPeca(ico0, '#a7f3d0', [0.01, 0.32, 0.01], [0, 0.4, 0], [0.068, 0.052, 0.068], 0.94),
+        prepararPeca(cyl5, '#4c8c58', [-0.11, 0.13, 0.08], [-0.18, 0, 0.16], [0.018, 0.26, 0.018], 0.72),
+        prepararPeca(ico0, '#fef08a', [-0.14, 0.26, 0.11], [0.2, 1.1, 0], [0.055, 0.046, 0.055], 0.94),
+        prepararPeca(cyl5, '#4c8c58', [0.12, 0.12, -0.07], [0.16, 0, -0.2], [0.018, 0.24, 0.018], 0.72),
+        prepararPeca(ico0, '#ffffff', [0.15, 0.25, -0.09], [0, 1.8, 0.2], [0.054, 0.044, 0.054], 0.95),
+      ]),
+      folhagem: unir([
+        prepararPeca(cone6, '#ffffff', [-0.10, 0.11, -0.06], [0.28, 0.2, 0.32], [0.065, 0.26, 0.032], 0.65),
+        prepararPeca(cone6, '#edf7ea', [0.11, 0.11, 0.06], [-0.26, 1.2, -0.34], [0.065, 0.26, 0.032], 0.65),
+        prepararPeca(cone6, '#e2f2e0', [-0.04, 0.10, 0.12], [-0.36, 2.2, 0.12], [0.060, 0.24, 0.030], 0.65),
+        prepararPeca(cone6, '#f4fbf2', [0.05, 0.11, -0.12], [0.34, 0.7, -0.18], [0.060, 0.24, 0.030], 0.65),
+      ]),
+    },
+
+    veio_minerio: {
+      ehPequeno: false,
+      tingirRigido: false,
+      rigido: unir([
+        prepararPeca(dode, '#5c556b', [0, 0.24, 0], [0.2, 0.4, 0.15], [0.40, 0.30, 0.36], 0.62),
+        prepararPeca(dode, '#4d465b', [-0.24, 0.15, -0.14], [0.4, 1.6, 0.2], [0.25, 0.20, 0.23], 0.58),
+        prepararPeca(dode, '#6a617a', [0.24, 0.14, 0.16], [0.1, 2.2, -0.3], [0.22, 0.18, 0.21], 0.60),
+        // Fragmentos metálicos de cobre e ferro incrustados na rocha
+        prepararPeca(ico0, '#e87f3a', [0.12, 0.34, 0.22], [0.3, 0.8, 0.2], [0.11, 0.095, 0.10], 0.90),
+        prepararPeca(ico0, '#d96f2e', [-0.22, 0.24, 0.10], [0.2, 1.9, 0.4], [0.095, 0.085, 0.09], 0.88),
+        prepararPeca(ico0, '#cdd6e4', [-0.08, 0.42, -0.06], [0.5, 0.3, 0.1], [0.115, 0.095, 0.105], 0.92),
+        prepararPeca(ico0, '#b8c3d4', [0.26, 0.24, -0.12], [0.1, 1.4, 0.3], [0.090, 0.080, 0.085], 0.90),
+      ]),
+    },
   };
 
   ico0.dispose();
@@ -502,6 +562,27 @@ const _dummy = new THREE.Object3D();
 const _instCor = new THREE.Color();
 const _branco = new THREE.Color(1, 1, 1);
 
+interface LoteGerenciado {
+  dados: Float32Array;
+  visivel: Uint8Array;
+  meshRigido: THREE.InstancedMesh | null;
+  meshFolhagem: THREE.InstancedMesh | null;
+}
+
+interface RefInstancia {
+  lote: LoteGerenciado;
+  instIdx: number;
+}
+
+interface ArbustoSubstituto {
+  x: number;
+  y: number;
+  z: number;
+  rot: number;
+  esc: number;
+  vento: number;
+}
+
 export class GerenciadorProps {
   readonly grupo = new THREE.Group();
   private readonly modelos: Record<TipoProp, ModeloProp>;
@@ -513,6 +594,14 @@ export class GerenciadorProps {
   private meshesGrandes: THREE.InstancedMesh[] = [];
   private meshesPequenos: THREE.InstancedMesh[] = [];
   private meshesCristal: THREE.InstancedMesh[] = [];
+  private lotesGerenciados: LoteGerenciado[] = [];
+  private porTile = new Map<number, RefInstancia[]>();
+  private tilesModificados = new Set<number>();
+  private arbustosSubstitutosPorTile = new Map<number, ArbustoSubstituto>();
+  private meshArbustosSubstitutos: THREE.InstancedMesh | null = null;
+  private tamanhoMapa = 256;
+  private seedNum = 0;
+  private ultimoMostrarPequenos = true;
 
   constructor() {
     this.uniformsVento = {
@@ -550,7 +639,17 @@ export class GerenciadorProps {
     this.matFolhagem = criarMaterialFolhagemComVento(this.uniformsVento);
   }
 
+  private limparArbustosSubstitutos(): void {
+    if (this.meshArbustosSubstitutos) {
+      this.grupo.remove(this.meshArbustosSubstitutos);
+      this.meshArbustosSubstitutos.geometry.dispose();
+      this.meshArbustosSubstitutos.dispose();
+      this.meshArbustosSubstitutos = null;
+    }
+  }
+
   limpar(): void {
+    this.limparArbustosSubstitutos();
     const todos = [...this.meshesGrandes, ...this.meshesPequenos];
     for (const m of todos) {
       this.grupo.remove(m);
@@ -560,10 +659,22 @@ export class GerenciadorProps {
     this.meshesGrandes = [];
     this.meshesPequenos = [];
     this.meshesCristal = [];
+    this.lotesGerenciados = [];
+    this.porTile.clear();
+    this.tilesModificados.clear();
+    this.arbustosSubstitutosPorTile.clear();
   }
 
-  carregarLotes(lotes: LotePropInstancias[], projetarSombras: boolean): void {
+  carregarLotes(
+    lotes: LotePropInstancias[],
+    projetarSombras: boolean,
+    tamanho = 256,
+    seed = '',
+  ): void {
     this.limpar();
+    this.tamanhoMapa = tamanho;
+    this.seedNum = hashSeed(seed);
+    const metade = tamanho * 0.5;
 
     for (const lote of lotes) {
       if (lote.quantidade === 0) continue;
@@ -607,15 +718,195 @@ export class GerenciadorProps {
         if (mod.ehPequeno) this.meshesPequenos.push(im);
         else this.meshesGrandes.push(im);
         if (mod.ehCristal) this.meshesCristal.push(im);
+        return im;
       };
 
-      if (mod.rigido) {
-        const mat = mod.ehCristal ? this.matCristal : mod.ehFruta ? this.matFruta : this.matRigido;
-        criarInst(mod.rigido, mat, Boolean(mod.tingirRigido), false);
+      const meshRigido = mod.rigido
+        ? criarInst(
+            mod.rigido,
+            mod.ehCristal ? this.matCristal : mod.ehFruta ? this.matFruta : this.matRigido,
+            Boolean(mod.tingirRigido),
+            false,
+          )
+        : null;
+      const meshFolhagem = mod.folhagem
+        ? criarInst(mod.folhagem, this.matFolhagem, true, true)
+        : null;
+
+      const visivel = new Uint8Array(qtd);
+      visivel.fill(1);
+      const loteGer: LoteGerenciado = { dados, visivel, meshRigido, meshFolhagem };
+      this.lotesGerenciados.push(loteGer);
+
+      for (let i = 0; i < qtd; i++) {
+        const o = i * 9;
+        const gx = Math.floor(dados[o] + metade);
+        const gz = Math.floor(dados[o + 2] + metade);
+        if (gx < 0 || gz < 0 || gx >= tamanho || gz >= tamanho) continue;
+        const tileIdx = gz * tamanho + gx;
+        let lista = this.porTile.get(tileIdx);
+        if (!lista) {
+          lista = [];
+          this.porTile.set(tileIdx, lista);
+        }
+        lista.push({ lote: loteGer, instIdx: i });
       }
-      if (mod.folhagem) {
-        criarInst(mod.folhagem, this.matFolhagem, true, true);
+    }
+  }
+
+  private reconstruirArbustosSubstitutos(): void {
+    this.limparArbustosSubstitutos();
+    const lista = Array.from(this.arbustosSubstitutosPorTile.values());
+    const geoBase = this.modelos.arbusto.folhagem;
+    if (lista.length === 0 || !geoBase) return;
+
+    const geo = geoBase.clone();
+    const ventos = new Float32Array(lista.length);
+    for (let i = 0; i < lista.length; i++) ventos[i] = lista[i].vento;
+    geo.setAttribute('aVento', new THREE.InstancedBufferAttribute(ventos, 1));
+
+    const im = new THREE.InstancedMesh(geo, this.matFolhagem, lista.length);
+    for (let i = 0; i < lista.length; i++) {
+      const it = lista[i];
+      _dummy.position.set(it.x, it.y, it.z);
+      _dummy.rotation.set(0, it.rot, 0);
+      _dummy.scale.setScalar(it.esc);
+      _dummy.updateMatrix();
+      im.setMatrixAt(i, _dummy.matrix);
+      _instCor.set('#4d853d');
+      im.setColorAt(i, _instCor);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere();
+    im.castShadow = false;
+    im.receiveShadow = true;
+    im.visible = this.ultimoMostrarPequenos;
+
+    this.grupo.add(im);
+    this.meshArbustosSubstitutos = im;
+  }
+
+  sincronizarEsgotados(
+    mapa: ResultadoGeracaoWorker | null,
+    esgotados: Record<string, RegistroEsgotamento>,
+  ): void {
+    if (!mapa || this.lotesGerenciados.length === 0) return;
+
+    const tam = this.tamanhoMapa;
+    const tilesParaChecar = new Set<number>(this.tilesModificados);
+    for (const chave of Object.keys(esgotados)) {
+      if (chave.startsWith('fauna:')) continue;
+      const sep = chave.indexOf(':');
+      if (sep <= 0) continue;
+      const coord = chave.slice(0, sep);
+      const coma = coord.indexOf(',');
+      if (coma <= 0) continue;
+      const gx = Number(coord.slice(0, coma));
+      const gz = Number(coord.slice(coma + 1));
+      if (!Number.isInteger(gx) || !Number.isInteger(gz)) continue;
+      if (gx < 0 || gz < 0 || gx >= tam || gz >= tam) continue;
+      tilesParaChecar.add(gz * tam + gx);
+    }
+
+    if (tilesParaChecar.size === 0) return;
+
+    const meshesAtualizados = new Set<THREE.InstancedMesh>();
+    let arbustosAlterados = false;
+
+    for (const tileIdx of tilesParaChecar) {
+      const refs = this.porTile.get(tileIdx);
+      if (!refs || refs.length === 0) {
+        this.tilesModificados.delete(tileIdx);
+        if (this.arbustosSubstitutosPorTile.delete(tileIdx)) arbustosAlterados = true;
+        continue;
       }
+
+      const gx = tileIdx % tam;
+      const gz = Math.floor(tileIdx / tam);
+      const def = LISTA_TILES[mapa.tile[tileIdx]];
+      const ehAgua = mapa.tipoAgua[tileIdx] !== 0;
+      const { estadoProp } = avaliarPropERecursosTile(
+        def,
+        gx,
+        gz,
+        ehAgua,
+        mapa.bioma[tileIdx],
+        tam,
+        this.seedNum,
+        esgotados,
+      );
+
+      if (estadoProp === 'original') {
+        for (const { lote, instIdx } of refs) {
+          if (lote.visivel[instIdx] === 0) {
+            const o = instIdx * 9;
+            const d = lote.dados;
+            _dummy.position.set(d[o], d[o + 1], d[o + 2]);
+            _dummy.rotation.set(0, d[o + 4], 0);
+            _dummy.scale.setScalar(d[o + 3]);
+            _dummy.updateMatrix();
+            if (lote.meshRigido) {
+              lote.meshRigido.setMatrixAt(instIdx, _dummy.matrix);
+              meshesAtualizados.add(lote.meshRigido);
+            }
+            if (lote.meshFolhagem) {
+              lote.meshFolhagem.setMatrixAt(instIdx, _dummy.matrix);
+              meshesAtualizados.add(lote.meshFolhagem);
+            }
+            lote.visivel[instIdx] = 1;
+          }
+        }
+        this.tilesModificados.delete(tileIdx);
+        if (this.arbustosSubstitutosPorTile.delete(tileIdx)) {
+          arbustosAlterados = true;
+        }
+      } else {
+        for (const { lote, instIdx } of refs) {
+          if (lote.visivel[instIdx] === 1) {
+            _dummy.position.set(0, -50, 0);
+            _dummy.rotation.set(0, 0, 0);
+            _dummy.scale.set(0, 0, 0);
+            _dummy.updateMatrix();
+            if (lote.meshRigido) {
+              lote.meshRigido.setMatrixAt(instIdx, _dummy.matrix);
+              meshesAtualizados.add(lote.meshRigido);
+            }
+            if (lote.meshFolhagem) {
+              lote.meshFolhagem.setMatrixAt(instIdx, _dummy.matrix);
+              meshesAtualizados.add(lote.meshFolhagem);
+            }
+            lote.visivel[instIdx] = 0;
+          }
+        }
+        this.tilesModificados.add(tileIdx);
+
+        if (estadoProp === 'arbusto') {
+          if (!this.arbustosSubstitutosPorTile.has(tileIdx)) {
+            const prim = refs[0];
+            const o = prim.instIdx * 9;
+            const d = prim.lote.dados;
+            this.arbustosSubstitutosPorTile.set(tileIdx, {
+              x: d[o],
+              y: d[o + 1],
+              z: d[o + 2],
+              rot: d[o + 4],
+              esc: def.prop === 'arbusto_frutas' ? d[o + 3] : 0.92,
+              vento: d[o + 8],
+            });
+            arbustosAlterados = true;
+          }
+        } else if (this.arbustosSubstitutosPorTile.delete(tileIdx)) {
+          arbustosAlterados = true;
+        }
+      }
+    }
+
+    for (const im of meshesAtualizados) {
+      im.instanceMatrix.needsUpdate = true;
+    }
+    if (arbustosAlterados) {
+      this.reconstruirArbustosSubstitutos();
     }
   }
 
@@ -648,12 +939,16 @@ export class GerenciadorProps {
     // LOD: no modo de depuração (2–8) ou zoom muito distante, oculta props
     const mostrarGrandes = modoNormal && zoom >= 0.25;
     const mostrarPequenos = modoNormal && zoom >= 0.56;
+    this.ultimoMostrarPequenos = mostrarPequenos;
 
     for (let i = 0; i < this.meshesGrandes.length; i++) {
       this.meshesGrandes[i].visible = mostrarGrandes;
     }
     for (let i = 0; i < this.meshesPequenos.length; i++) {
       this.meshesPequenos[i].visible = mostrarPequenos;
+    }
+    if (this.meshArbustosSubstitutos) {
+      this.meshArbustosSubstitutos.visible = mostrarPequenos;
     }
     // Mantém referência de cristais limpa se precisarmos de ajuste futuro
     void this.meshesCristal;

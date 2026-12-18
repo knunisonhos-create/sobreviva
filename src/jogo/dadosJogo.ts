@@ -64,7 +64,7 @@ export const LISTA_RECURSOS: DefinicaoRecurso[] = [
     custoEnergia: 2,
     tempoMinutos: 12,
     rendimento: [1, 2],
-    ondeEncontrar: 'Praia e areia com conchas, poças de maré, bancos de areia e recifes rasos',
+    ondeEncontrar: 'Conchas 3D visíveis em praias, poças de maré, bancos de areia e recifes rasos',
   },
   {
     id: 'fruta',
@@ -110,7 +110,7 @@ export const LISTA_RECURSOS: DefinicaoRecurso[] = [
     custoEnergia: 2,
     tempoMinutos: 12,
     rendimento: [1, 2],
-    ondeEncontrar: 'Campos de flores, trevo, clareiras com cogumelos e musgo',
+    ondeEncontrar: 'Canteiros 3D de ervas medicinais e cogumelos em campos floridos, clareiras e musgo',
     consumo: {
       rotulo: 'Aplicar',
       ferimento: -16,
@@ -129,7 +129,7 @@ export const LISTA_RECURSOS: DefinicaoRecurso[] = [
     custoEnergia: 4,
     tempoMinutos: 18,
     rendimento: [2, 3],
-    ondeEncontrar: 'Árvores, coqueiros, bambuzais e troncos caídos ou de deriva (exceto podres)',
+    ondeEncontrar: 'Árvores e troncos 3D visíveis (ao esgotar, a árvore cai dando lugar a planície ou arbusto)',
   },
   {
     id: 'argila',
@@ -141,7 +141,7 @@ export const LISTA_RECURSOS: DefinicaoRecurso[] = [
     custoEnergia: 4,
     tempoMinutos: 16,
     rendimento: [2, 3],
-    ondeEncontrar: 'Margens lamacentas de rio e lagoa, lama, argila seca, terra encharcada e poças',
+    ondeEncontrar: 'Bancos de argila 3D visíveis em margens lamacentas, lama, argila seca e poças',
   },
   {
     id: 'peixe_cru',
@@ -154,7 +154,7 @@ export const LISTA_RECURSOS: DefinicaoRecurso[] = [
     custoEnergia: 4,
     tempoMinutos: 26,
     rendimento: [1, 2],
-    ondeEncontrar: 'Cardumes na costa, rios e lagoas, mar, oásis e águas do pântano',
+    ondeEncontrar: 'Exclusivamente nos cardumes 3D visíveis na água (ou gaiola de pesca)',
     consumo: {
       rotulo: 'Comer cru',
       fome: 14,
@@ -197,7 +197,7 @@ export const LISTA_RECURSOS: DefinicaoRecurso[] = [
     custoEnergia: 5,
     tempoMinutos: 28,
     rendimento: [1, 2],
-    ondeEncontrar: 'Animais silvestres, tocas, trilhas de animais ou armadilhas',
+    ondeEncontrar: 'Animais silvestres e predadores 3D visíveis na ilha ou armadilhas',
   },
   {
     id: 'carne_crua',
@@ -210,7 +210,7 @@ export const LISTA_RECURSOS: DefinicaoRecurso[] = [
     custoEnergia: 5,
     tempoMinutos: 28,
     rendimento: [1, 2],
-    ondeEncontrar: 'Animais silvestres, tocas, trilhas, ninhos de aves ou armadilhas',
+    ondeEncontrar: 'Animais silvestres e predadores 3D visíveis na ilha ou armadilhas',
     consumo: {
       rotulo: 'Comer crua',
       fome: 16,

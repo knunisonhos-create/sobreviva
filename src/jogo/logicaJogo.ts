@@ -343,21 +343,6 @@ const TILES_PEDRA_SOLTA = new Set([
   'terreno_rochoso',
 ]);
 
-const TILES_ARGILA = new Set([
-  'margem_de_rio_lama',
-  'margem_lagoa_lama',
-  'lama_umida',
-  'lama_tropical',
-  'lama_densa',
-  'lama_com_pocas',
-  'argila_seca',
-  'terra_encharcada',
-  'poca_de_lama',
-  'poca_sazonal',
-]);
-
-const TILES_CACA_COMPLETA = new Set(['toca_de_animal', 'toca_de_urso', 'trilha_de_animais']);
-
 const TILES_SILEX = new Set([
   'afloramento_rochoso',
   'pedregulhos_grandes',
@@ -396,9 +381,6 @@ const TILES_FERRO = new Set([
   'parede_de_penhasco',
   'caverna_entrada',
 ]);
-
-const AGUA_COM_CONCHA = new Set(['poca_de_mare', 'banco_de_areia_submerso', 'recife_raso']);
-const AGUA_SEM_PEIXE = new Set(['rio_congelado', 'poca_de_mare', 'banco_de_areia_submerso', 'cachoeira_topo']);
 
 /** Ordem de varredura do entorno 3×3: próprio tile, cardeais e por fim diagonais. */
 const ORDEM_ENTORNO: ReadonlyArray<readonly [number, number]> = [
@@ -907,6 +889,7 @@ export function calcularCustoPasso(
   estruturas: EstruturaConstruida[],
   ferramentas: IdFerramenta[],
   emJangada = false,
+  esgotados?: EstadoSobrevivencia['esgotados'],
 ): InfoPassoCalculado {
   const dDe = degrauTile(mapa, de.x, de.y);
   const dPara = degrauTile(mapa, para.x, para.y);
@@ -986,6 +969,13 @@ export function calcularCustoPasso(
   let regioesTer: RegiaoFerimento[] = [];
   let motivoTer = '';
 
+  const arvoreDerrubada = Boolean(
+    esgotados &&
+      defPara?.prop &&
+      PROPS_ARVORE_MADEIRA.has(defPara.prop) &&
+      propArvoreFoiDerrubada(esgotados, para.x, para.y),
+  );
+
   if (ehAgua && !temPonte && defPara?.id !== 'rio_congelado') {
     const id = defPara?.id ?? '';
     if (TILES_AGUA_LEVE.has(id)) {
@@ -1012,7 +1002,7 @@ export function calcularCustoPasso(
       regioesTer = ['perna'];
       motivoTer = 'água rasa / pântano';
     }
-  } else if (defPara && !defPara.andavel) {
+  } else if (defPara && !defPara.andavel && !arvoreDerrubada) {
     const id = defPara.id;
     if (TILES_ESPINHOS_ENXAME.has(id)) {
       custoTer = 3;
@@ -1043,7 +1033,7 @@ export function calcularCustoPasso(
       regioesTer = ['bracos', 'perna'];
       motivoTer = 'vegetação fechada / obstáculos';
     }
-  } else if (ehTileFloresta(defPara) && !temFacao) {
+  } else if (ehTileFloresta(defPara) && !arvoreDerrubada && !temFacao) {
     custoTer = CUSTO_ENERGIA_PASSO_FLORESTA;
   }
 
@@ -1088,6 +1078,7 @@ export function calcularCaminhoAStar(
   estruturas: EstruturaConstruida[],
   ferramentas: IdFerramenta[] = [],
   maxPassos = 96,
+  esgotados?: EstadoSobrevivencia['esgotados'],
 ): PassoCaminho[] {
   const tam = mapa.tamanho;
   if (inicio.x === destino.x && inicio.y === destino.y) return [];
@@ -1216,6 +1207,7 @@ export function calcularCaminhoAStar(
         estruturas,
         ferramentas,
         jangAtual,
+        esgotados,
       );
       const pesoPasso = custo + riscoDano * 14;
       const tentG = gAtual + pesoPasso;
@@ -1256,7 +1248,7 @@ export function calcularCaminhoAStar(
   let jangSim = iniJang;
   for (let i = 0; i < coords.length; i++) {
     const pt = coords[i];
-    const infoPasso = calcularCustoPasso(mapa, anterior, pt, estruturas, ferramentas, jangSim);
+    const infoPasso = calcularCustoPasso(mapa, anterior, pt, estruturas, ferramentas, jangSim, esgotados);
     caminho.push({
       x: pt.x,
       y: pt.y,
@@ -1467,6 +1459,7 @@ export function aplicarReservaAcessoNoTrajeto(
       estadoSim.estruturas,
       estado.ferramentas,
       jangSim,
+      estado.esgotados,
     );
     const estPt = buscarEstruturaEm(estadoSim.estruturas, passo.x, passo.y);
     const ehAguaPt = ehTileAguaLiquida(mapa, passo.x, passo.y);
@@ -1592,9 +1585,9 @@ export function aplicarRiscoPasso(
 }
 
 /**
- * Retorna os recursos que podem ser extraídos de um tile específico,
- * exigindo o prop 3D visível (`temProp`) para itens que dependem dele
- * (ex.: coco só em pé de coqueiro/palmeira real, madeira só em árvore ou tronco).
+ * Retorna os recursos que podem ser extraídos de um tile específico.
+ * Todo recurso coletável de tile exige um elemento 3D visível (`temProp && def.prop`).
+ * Peixe e carne/couro silvestres são obtidos apenas dos animais/cardumes 3D (`fauna`).
  */
 export function recursosDoTile(
   def: DefinicaoTile,
@@ -1602,101 +1595,82 @@ export function recursosDoTile(
   _biomaIdx: number,
   temProp = true,
 ): IdRecurso[] {
+  if (!temProp || !def.prop) return [];
+
   const out: IdRecurso[] = [];
   const add = (r: IdRecurso) => {
     if (!out.includes(r)) out.push(r);
   };
 
   if (ehAgua) {
-    if (AGUA_COM_CONCHA.has(def.id)) add('concha');
-    if (def.id === 'lagoa_com_juncos') add('fibra');
-    if (!AGUA_SEM_PEIXE.has(def.id)) add('peixe_cru');
+    if (def.prop === 'conchas') add('concha');
+    if (def.prop === 'junco') add('fibra');
     return out;
   }
 
-  // Conchas: apenas areia/praia com conchas e poças de maré secas
-  if (def.detalhe === 'areia_conchas' || def.id === 'poca_de_mare_seca') add('concha');
+  // Conchas: exclusivamente onde existe o prop 3D de conchas
+  if (def.prop === 'conchas') add('concha');
 
   // Coco: exclusivamente onde existe um pé de coqueiro/palmeira 3D visível
-  if (def.prop === 'palmeira' && temProp) add('coco');
+  if (def.prop === 'palmeira') add('coco');
 
-  // Frutas silvestres: arbustos frutíferos 3D visíveis ou canteiro de mirtilos
-  if (def.id === 'mirtilos_silvestres' || (def.prop === 'arbusto_frutas' && temProp)) {
-    add('fruta');
-  }
+  // Frutas silvestres: arbustos frutíferos 3D visíveis
+  if (def.prop === 'arbusto_frutas') add('fruta');
 
-  // Ervas medicinais: flores, trevo, cogumelos e tapetes de musgo (ou musgo sem rocha 3D)
-  if (TILES_ERVA.has(def.id) || (def.id === 'pedra_coberta_de_musgo' && !temProp)) {
+  // Ervas medicinais: canteiros 3D de erva medicinal ou cogumelos
+  if (def.prop === 'erva_medicinal' || def.prop === 'cogumelo') {
     add('erva');
   }
 
-  // Fibra vegetal: bosques/matas folhosas, sub-bosque, arbustos verdes visíveis,
-  // juncos, taboas e capim alto (nunca grama baixa ou areia limpa)
+  // Argila: bancos de argila 3D visíveis
+  if (def.prop === 'banco_argila') {
+    add('argila');
+  }
+
+  // Fibra vegetal: juncos/capim alto 3D, árvores folhosas ou arbustos verdes
   if (
+    def.prop === 'junco' ||
     BOSQUES_E_MATAS_FOLHOSAS.has(def.id) ||
-    VEGETACAO_FIBROSA_SOLO.has(def.id) ||
-    (temProp &&
-      (BOSQUES_FIBRA_SE_PROP.has(def.id) ||
-        ARBUSTOS_FIBRA.has(def.id) ||
-        TILES_JUNCO_SE_PROP.has(def.id)))
+    BOSQUES_FIBRA_SE_PROP.has(def.id) ||
+    ARBUSTOS_FIBRA.has(def.id)
   ) {
     add('fibra');
   }
 
-  // Troncos caídos, troncos de deriva e raízes expostas
-  if (def.detalhe === 'tronco') {
+  // Graveto e madeira em troncos caídos, raízes e árvores reais
+  if (def.prop === 'tronco') {
     add('graveto');
-    if (def.id !== 'tronco_podre') add('madeira');
-  } else if (def.id === 'raizes_expostas') {
+    if (def.id !== 'tronco_podre' && def.id !== 'raizes_expostas') add('madeira');
+  }
+  if (PROPS_ARVORE_GRAVETO.has(def.prop) || ARBUSTOS_LENHOSOS.has(def.id)) {
     add('graveto');
   }
-
-  // Árvores e arbustos lenhosos reais (apenas quando o prop 3D está presente no tile)
-  if (temProp && def.prop) {
-    if (PROPS_ARVORE_GRAVETO.has(def.prop) || ARBUSTOS_LENHOSOS.has(def.id)) {
-      add('graveto');
-    }
-    if (PROPS_ARVORE_MADEIRA.has(def.prop)) {
-      add('madeira');
-    }
-    if (ARVORES_NOBRES.has(def.id)) {
-      add('madeira_nobre');
-    }
+  if (PROPS_ARVORE_MADEIRA.has(def.prop)) {
+    add('madeira');
+  }
+  if (ARVORES_NOBRES.has(def.id)) {
+    add('madeira_nobre');
   }
 
-  // Pedras soltas, cascalho e rochas afloradas
+  // Pedras soltas em pedras, afloramentos e costões com prop 3D
   if (
     TILES_PEDRA_SOLTA.has(def.id) ||
-    (temProp &&
-      (def.id === 'costao_rochoso' ||
-        def.id === 'afloramento_rochoso' ||
-        def.id === 'pedra_coberta_de_musgo'))
+    def.id === 'afloramento_rochoso' ||
+    def.id === 'costao_rochoso' ||
+    def.id === 'pedra_coberta_de_musgo'
   ) {
     add('pedra_solta');
   }
 
-  // Sílex: rocha dura, blocos, costões e encostas (nunca cascalho fino ou toca de urso)
-  if (TILES_SILEX.has(def.id) || (temProp && def.id === 'pedra_coberta_de_musgo')) {
+  // Sílex em rochas grandes, veios e pedras com musgo 3D
+  if (TILES_SILEX.has(def.id) || def.id === 'pedra_coberta_de_musgo') {
     add('silex');
   }
 
-  // Argila: margens lamacentas, lama, terra encharcada e argila seca (nunca areia limpa)
-  if (TILES_ARGILA.has(def.id)) {
-    add('argila');
-  }
-
-  // Caça: tocas e trilhas dão carne e couro; ninho de aves dá apenas carne
-  if (TILES_CACA_COMPLETA.has(def.id)) {
-    add('carne_crua');
-    add('couro');
-  } else if (def.id === 'ninho_de_aves') {
-    add('carne_crua');
-  }
-
-  // Minérios e cristais
+  // Minérios e cristais (exigem prop 3D visível: veio_minerio, mesa_rocha, pedra_grande ou cristal)
   if (TILES_COBRE.has(def.id)) add('minerio_cobre');
   if (TILES_FERRO.has(def.id)) add('minerio_ferro');
-  if (def.id === 'cristal_roxo' || def.id === 'caverna_entrada') {
+  if (def.prop === 'cristal' || def.id === 'caverna_entrada') {
     add('cristal_arcano');
   }
 
@@ -1708,12 +1682,96 @@ export function tileEstaEsgotado(
   x: number,
   y: number,
   recurso: IdRecurso,
-  horaTotal: number,
+  _horaTotal = 0,
 ): boolean {
   const reg = esgotados[`${x},${y}:${recurso}`];
-  if (!reg) return false;
-  if (horaTotal >= reg.regeneraEmHora) return false;
-  return reg.restante <= 0;
+  return Boolean(reg && reg.restante <= 0);
+}
+
+export function propArvoreFoiDerrubada(
+  esgotados: EstadoSobrevivencia['esgotados'] | undefined,
+  x: number,
+  y: number,
+): boolean {
+  if (!esgotados) return false;
+  const regMad = esgotados[`${x},${y}:madeira`];
+  if (regMad && regMad.restante <= 0) return true;
+  const regNobre = esgotados[`${x},${y}:madeira_nobre`];
+  if (regNobre && regNobre.restante <= 0) return true;
+  return false;
+}
+
+export function resultadoCorteArvore(
+  x: number,
+  y: number,
+  seedNum: number,
+): 'arbusto' | 'planicie' {
+  return hash2D(x * 13 + 7, y * 19 + 11, seedNum ^ 0x51a7c3) < 0.45 ? 'arbusto' : 'planicie';
+}
+
+export function avaliarPropERecursosTile(
+  def: DefinicaoTile,
+  x: number,
+  y: number,
+  ehAgua: boolean,
+  biomaIdx: number,
+  tamanho: number,
+  seedNum: number,
+  esgotados: EstadoSobrevivencia['esgotados'] | undefined,
+): { estadoProp: 'original' | 'arbusto' | 'nenhum'; recursos: IdRecurso[] } {
+  if (!def.prop || !tileTemProp3D(def, x, y, tamanho, seedNum)) {
+    return { estadoProp: 'nenhum', recursos: [] };
+  }
+
+  const recsBase = recursosDoTile(def, ehAgua, biomaIdx, true);
+  if (recsBase.length === 0) {
+    return { estadoProp: 'original', recursos: [] };
+  }
+
+  if (!esgotados) {
+    return { estadoProp: 'original', recursos: recsBase };
+  }
+
+  // Assim que a madeira se esgota, a árvore 3D cai dando lugar a uma planície ou a um arbusto
+  if (PROPS_ARVORE_MADEIRA.has(def.prop) && propArvoreFoiDerrubada(esgotados, x, y)) {
+    if (resultadoCorteArvore(x, y, seedNum) === 'planicie') {
+      return { estadoProp: 'nenhum', recursos: [] };
+    }
+    const recsArbusto: IdRecurso[] = [];
+    if (!tileEstaEsgotado(esgotados, x, y, 'graveto')) recsArbusto.push('graveto');
+    if (!tileEstaEsgotado(esgotados, x, y, 'fibra')) recsArbusto.push('fibra');
+    return recsArbusto.length > 0
+      ? { estadoProp: 'arbusto', recursos: recsArbusto }
+      : { estadoProp: 'nenhum', recursos: [] };
+  }
+
+  // Arbusto de frutas perde as bagas e fica como arbusto comum enquanto restar graveto/fibra
+  if (def.prop === 'arbusto_frutas' && tileEstaEsgotado(esgotados, x, y, 'fruta')) {
+    const recsRestantes = recsBase.filter((r) => r !== 'fruta' && !tileEstaEsgotado(esgotados, x, y, r));
+    return recsRestantes.length > 0
+      ? { estadoProp: 'arbusto', recursos: recsRestantes }
+      : { estadoProp: 'nenhum', recursos: [] };
+  }
+
+  // Troncos sólidos somem assim que a madeira se esgota
+  if (
+    def.prop === 'tronco' &&
+    def.id !== 'tronco_podre' &&
+    def.id !== 'raizes_expostas' &&
+    tileEstaEsgotado(esgotados, x, y, 'madeira')
+  ) {
+    return { estadoProp: 'nenhum', recursos: [] };
+  }
+
+  // Cristais roxos somem assim que o cristal arcano é extraído
+  if (def.prop === 'cristal' && tileEstaEsgotado(esgotados, x, y, 'cristal_arcano')) {
+    return { estadoProp: 'nenhum', recursos: [] };
+  }
+
+  const recsRestantes = recsBase.filter((r) => !tileEstaEsgotado(esgotados, x, y, r));
+  return recsRestantes.length > 0
+    ? { estadoProp: 'original', recursos: recsRestantes }
+    : { estadoProp: 'nenhum', recursos: [] };
 }
 
 export function chaveEsgotamentoFauna(faunaId: string, recurso: IdRecurso): string {
@@ -1724,12 +1782,10 @@ export function faunaRecursoEsgotado(
   esgotados: EstadoSobrevivencia['esgotados'],
   faunaId: string,
   recurso: IdRecurso,
-  horaTotal: number,
+  _horaTotal = 0,
 ): boolean {
   const reg = esgotados[chaveEsgotamentoFauna(faunaId, recurso)];
-  if (!reg) return false;
-  if (horaTotal >= reg.regeneraEmHora) return false;
-  return reg.restante <= 0;
+  return Boolean(reg && reg.restante <= 0);
 }
 
 export function faunaEstaAtiva(
@@ -1756,7 +1812,7 @@ export function listarColetasNoEntorno(
   const encontradas = new Map<IdRecurso, OpcaoColeta>();
   const temArco = ferramentas.includes('arco_simples') || ferramentas.includes('arco_melhorado');
 
-  // 1. Prioriza animais silvestres e cardumes ativos próximos (coleta mais rápida e rica)
+  // 1. Animais silvestres e cardumes 3D ativos próximos (única fonte de peixe e caça)
   const faunaProxima = fauna
     .filter((animal) => {
       if (!faunaEstaAtiva(esgotados, animal, horaTotal)) return false;
@@ -1791,7 +1847,7 @@ export function listarColetasNoEntorno(
     }
   }
 
-  // 2. Recursos do tile atual e dos 8 adjacentes
+  // 2. Recursos do tile atual e dos 8 adjacentes (somente onde o elemento 3D existe)
   for (const [dx, dy] of ORDEM_ENTORNO) {
     const x = pos.x + dx;
     const y = pos.y + dy;
@@ -1799,16 +1855,28 @@ export function listarColetasNoEntorno(
     const i = y * tam + x;
     const def = LISTA_TILES[mapa.tile[i]];
     const ehAgua = mapa.tipoAgua[i] !== AGUA_NENHUMA;
-    const temProp = tileTemProp3D(def, x, y, tam, seedNum);
-    const recs = recursosDoTile(def, ehAgua, mapa.bioma[i], temProp);
+    const { estadoProp, recursos: recs } = avaliarPropERecursosTile(
+      def,
+      x,
+      y,
+      ehAgua,
+      mapa.bioma[i],
+      tam,
+      seedNum,
+      esgotados,
+    );
+    if (estadoProp === 'nenhum' || recs.length === 0) continue;
+
+    const nomeOrigem =
+      estadoProp === 'arbusto' && def.prop !== 'arbusto' ? 'Arbusto' : def.nome;
+
     for (const r of recs) {
       if (encontradas.has(r)) continue;
-      if (tileEstaEsgotado(esgotados, x, y, r, horaTotal)) continue;
       const calc = calcularColetaEfetiva(r, ferramentas, false);
       encontradas.set(r, {
         recurso: r,
         origem: { x, y },
-        nomeTile: def.nome,
+        nomeTile: nomeOrigem,
         bloqueado: calc.bloqueado,
         ferramentaFaltando: calc.ferramentaFaltando,
         custoEnergia: calc.custoEnergia,
@@ -3236,13 +3304,17 @@ export function coletarRecurso(
   const keyEsg = animal
     ? chaveEsgotamentoFauna(animal.id, opcao.recurso)
     : `${opcao.origem.x},${opcao.origem.y}:${opcao.recurso}`;
-  const cargasIniciais = animal ? (animal.ehAgua ? 2 : 1) : 3;
+  const cargasIniciais = animal ? (animal.ehAgua ? 3 : 1) : 3;
   const regAtual = estado.esgotados[keyEsg];
-  const cargas = regAtual && estado.horaTotal < regAtual.regeneraEmHora ? regAtual.restante : cargasIniciais;
-  const regeneraEmHora =
-    rDef.categoria === 'mineral' || rDef.categoria === 'raro'
-      ? estado.horaTotal + 72
-      : estado.horaTotal + 24;
+  const cargas = regAtual ? regAtual.restante : cargasIniciais;
+  if (cargas <= 0) {
+    return {
+      estado,
+      ok: false,
+      mensagem: `${rDef.nome} já se esgotou neste local.`,
+    };
+  }
+  const regeneraEmHora = 999999999;
 
   let prox: EstadoSobrevivencia = {
     ...estado,

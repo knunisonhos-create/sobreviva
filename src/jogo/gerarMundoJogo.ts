@@ -945,9 +945,9 @@ export function gerarFauna(
   };
 
   // Garante cardumes costeiros e animais silvestres visíveis perto do ponto inicial
-  tentarPerto('peixe_mar', poolPeixeMar, 2, 2.5, 13, 4);
+  tentarPerto('peixe_mar', poolPeixeMar, 3, 2, 14, 3);
   const poolTerraPerto = [...poolCoelho, ...poolCervo, ...poolRaposa, ...poolJavali];
-  tentarPerto('coelho', poolCoelho.length ? poolCoelho : poolTerraPerto, 1, 3.5, 14, 5);
+  tentarPerto('coelho', poolCoelho.length ? poolCoelho : poolTerraPerto, 2, 3.5, 14, 4);
   if (poolCervo.length > 0) tentarPerto('cervo', poolCervo, 1, 6, 19, 6);
   else if (poolJavali.length > 0) tentarPerto('javali', poolJavali, 1, 6, 19, 6);
   else if (poolRaposa.length > 0) tentarPerto('raposa', poolRaposa, 1, 6, 19, 6);
@@ -998,9 +998,9 @@ export function gerarFauna(
   }
 
   const escala = tam === 128 ? 0.55 : tam === 512 ? 1.8 : 1.0;
-  preencher('peixe_mar', poolPeixeMar, Math.max(8, Math.round(26 * escala)), 9);
-  preencher('peixe_rio', poolPeixeRio, Math.max(6, Math.round(20 * escala)), 7);
-  preencher('coelho', poolCoelho, Math.max(6, Math.round(22 * escala)), 10);
+  preencher('peixe_mar', poolPeixeMar, Math.max(10, Math.round(34 * escala)), 7);
+  preencher('peixe_rio', poolPeixeRio, Math.max(8, Math.round(26 * escala)), 6);
+  preencher('coelho', poolCoelho, Math.max(7, Math.round(24 * escala)), 9);
   preencher('cervo', poolCervo, Math.max(5, Math.round(18 * escala)), 12);
   preencher('javali', poolJavali, Math.max(4, Math.round(14 * escala)), 13);
   preencher('raposa', poolRaposa, Math.max(4, Math.round(12 * escala)), 14);

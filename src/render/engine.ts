@@ -617,7 +617,7 @@ export class EngineIlha {
     }
 
     // Carrega props instanciados, cobertura 3D de grama e reinicia entidades de jogo
-    this.props.carregarLotes(resultado.lotesProps, usarSombras);
+    this.props.carregarLotes(resultado.lotesProps, usarSombras, tam, resultado.parametros.seed);
     this.coberturaGrama.carregarMapa(resultado);
     this.entidades.definirMapa(resultado);
     this.entidades.definirSombras(usarSombras);
@@ -741,6 +741,10 @@ export class EngineIlha {
     horaTotal: number,
   ): void {
     this.fauna.sincronizar(fauna, esgotados, horaTotal);
+  }
+
+  sincronizarPropsEsgotados(esgotados: Record<string, RegistroEsgotamento>): void {
+    this.props.sincronizarEsgotados(this.mapaAtual, esgotados);
   }
 
   sincronizarTribos(tribos: TriboIndigena[], canibais: CanibalTribal[]): void {

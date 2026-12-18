@@ -729,7 +729,9 @@ export function construirMalhasEProps(
                 ? avaliarAlturaNaSuperficie(auxGeo, 0.5 + jx, 0.5 + jz) - afundarTerra
                 : def.prop === 'vitoria_regia'
                   ? yAguaMapa[i] + 0.025
-                  : yAguaMapa[i] - 0.12;
+                  : def.prop === 'conchas'
+                    ? yAguaMapa[i] + 0.015
+                    : yAguaMapa[i] - 0.12;
 
               const tipoProp: TipoProp =
                 def.prop === 'pinheiro_neve' && temperatura && temperatura[i] > TEMP_MAX_NEVE
